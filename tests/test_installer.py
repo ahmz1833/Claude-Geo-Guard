@@ -262,9 +262,7 @@ def test_missing_ip_reports_distribution_package(
         "platform.freedesktop_os_release", lambda: {"ID": distro_id, "VERSION_ID": version}
     )
     monkeypatch.setattr("shutil.which", lambda name: None if name == "ip" else "/usr/bin/curl")
-    with pytest.raises(
-        ValueError, match=rf"missing ip; install curl, ca-certificates and {package}$"
-    ):
+    with pytest.raises(ValueError, match=rf"missing ip\. Install {package}\.$"):
         installer.preflight(environment["paths"], skip_desktop=True)
 
 

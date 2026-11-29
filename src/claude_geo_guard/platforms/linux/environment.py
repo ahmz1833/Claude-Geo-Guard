@@ -3,6 +3,15 @@ import platform
 import shutil
 
 
+def command_packages(distro_id):
+    return {
+        "curl": "curl",
+        "ip": "iproute" if distro_id == "fedora" else "iproute2",
+        "systemctl": "systemd",
+        "desktop-file-validate": "desktop-file-utils",
+    }
+
+
 def preflight(*, skip_desktop, desktop_app):
     if desktop_app:
         raise ValueError("--desktop-app requires macOS Desktop support")
@@ -14,7 +23,7 @@ def preflight(*, skip_desktop, desktop_app):
         raise ValueError("supported distributions: Ubuntu 22.04+, Debian 12+, and Fedora 44+")
     if not hasattr(os, "pidfd_open"):
         raise ValueError("Python pidfd support is required")
-    ip_package = "iproute" if distro_id == "fedora" else "iproute2"
+    packages = command_packages(distro_id)
     for name in ("curl", "ip"):
         if not shutil.which(name):
-            raise ValueError(f"missing {name}; install curl, ca-certificates and {ip_package}")
+            raise ValueError(f"missing {name}. Install {packages[name]}.")
