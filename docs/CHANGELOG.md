@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- The installer supports Fedora 44 and newer. Use `--skip-desktop` for Claude Code alone. Desktop protection requires a compatible native Claude Desktop installation.
+- On Linux, `doctor` identifies the package for each missing command and lists optional desktop tools separately. The installation guide separates core prerequisites from optional desktop packages for Ubuntu, Debian and Fedora.
+
 ## 0.13.0
 
 - Claude Code hooks no longer block prompts or tools when the connection only could not be verified, for example on a slow network. They block only on a confirmed country, IP or policy failure, matching the monitor.
