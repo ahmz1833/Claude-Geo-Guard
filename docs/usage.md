@@ -31,29 +31,43 @@ flowchart TD
 - `curl`, CA certificates, and `ip` (`iproute2` on Ubuntu and Debian, `iproute` on Fedora). Desktop monitoring requires a working systemd **user** manager.
 - Claude Code **2.1.295+**. Older/unrecognized versions are rejected because fail-closed hook errors need `onFailure: "block"`. The wrapper rechecks the version on launch.
 - An installed Claude Desktop entry for Desktop protection. Native ELF executables are supported, with actions targeting the same application executable; indirect shell/script, generic Electron, Flatpak and Snap launchers are rejected for safe process identification. No app is downloaded or installed by this project.
-- The OS `tzdata` package is required when selecting an explicit timezone.
-- `zenity` (GNOME) or `kdialog` (KDE) provides a visible window explaining blocked Desktop launches.
-- Optional: `desktop-file-utils` for installation-time validation and `notify-send` for success confirmations and fallback failure notifications (`libnotify-bin` on Ubuntu and Debian, `libnotify` on Fedora).
 
 The official Linux Desktop package is the primary target. Entries and executable paths are discovered rather than hardcoded. These desktop-entry and systemd instructions apply to Linux. For the macOS launcher, see the [installation guide](installation.md).
 
 ## Install
 
-Install any missing prerequisites with your distribution's package manager.
+### Core prerequisites
 
-Ubuntu and Debian:
+Install any missing core prerequisites with your distribution's package manager.
 
-```sh
-sudo apt install python3 curl ca-certificates iproute2 tzdata desktop-file-utils libnotify-bin zenity
-```
-
-Fedora:
+**Ubuntu and Debian**
 
 ```sh
-sudo dnf install python3 /usr/bin/curl ca-certificates iproute tzdata desktop-file-utils libnotify zenity
+sudo apt install python3 curl ca-certificates iproute2
 ```
 
-Run the guard installer **as your regular desktop user**:
+**Fedora**
+
+```sh
+sudo dnf install python3 /usr/bin/curl ca-certificates iproute
+```
+
+Install `tzdata` if you select an explicit timezone and the package is missing.
+
+### Optional Desktop packages
+
+Install packages for the Desktop features you use with `sudo apt install PACKAGE` or `sudo dnf install PACKAGE`.
+
+| Feature | Ubuntu and Debian | Fedora |
+|---|---|---|
+| Desktop entry validation (`desktop-file-validate`) | `desktop-file-utils` | `desktop-file-utils` |
+| Desktop notifications (`notify-send`) | `libnotify-bin` | `libnotify` |
+| GNOME dialogs | `zenity` | `zenity` |
+| KDE dialogs | `kdialog` | `kdialog` |
+
+### Run the installer
+
+Run the guard installer **as your regular user**. For CLI and hooks only, run `./install.sh --skip-desktop`.
 
 ```sh
 ./install.sh --dry-run
