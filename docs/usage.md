@@ -27,24 +27,35 @@ flowchart TD
 
 ## Requirements
 
-- Ubuntu 22.04 LTS+ or Debian 12+, Python 3.10+, Linux pidfds (provided by supported distribution kernels).
-- `curl`, CA certificates, `iproute2`; `systemd` with a working **user** manager for Desktop monitoring.
+- Ubuntu 22.04 LTS+, Debian 12+, or Fedora 44+, Python 3.10+, and Linux pidfds (provided by supported distribution kernels).
+- `curl`, CA certificates, and `ip` (`iproute2` on Ubuntu and Debian, `iproute` on Fedora). Desktop monitoring requires a working systemd **user** manager.
 - Claude Code **2.1.295+**. Older/unrecognized versions are rejected because fail-closed hook errors need `onFailure: "block"`. The wrapper rechecks the version on launch.
 - An installed Claude Desktop entry for Desktop protection. Native ELF executables are supported, with actions targeting the same application executable; indirect shell/script, generic Electron, Flatpak and Snap launchers are rejected for safe process identification. No app is downloaded or installed by this project.
 - The OS `tzdata` package is required when selecting an explicit timezone.
 - `zenity` (GNOME) or `kdialog` (KDE) provides a visible window explaining blocked Desktop launches.
-- Optional: `desktop-file-utils` for installation-time validation; `libnotify-bin` for success confirmations and fallback failure notifications.
+- Optional: `desktop-file-utils` for installation-time validation and `notify-send` for success confirmations and fallback failure notifications (`libnotify-bin` on Ubuntu and Debian, `libnotify` on Fedora).
 
 The official Linux Desktop package is the primary target. Entries and executable paths are discovered rather than hardcoded. These desktop-entry and systemd instructions apply to Linux. For the macOS launcher, see the [installation guide](installation.md).
 
 ## Install
 
-Review this repository, install prerequisites using your normal package manager, then run **as your regular desktop user**, without `sudo`:
+Install any missing prerequisites with your distribution's package manager.
+
+Ubuntu and Debian:
 
 ```sh
-# Optional prerequisite installation; the installer never runs this itself:
 sudo apt install python3 curl ca-certificates iproute2 tzdata desktop-file-utils libnotify-bin zenity
+```
 
+Fedora:
+
+```sh
+sudo dnf install python3 /usr/bin/curl ca-certificates iproute tzdata desktop-file-utils libnotify zenity
+```
+
+Run the guard installer **as your regular desktop user**:
+
+```sh
 ./install.sh --dry-run
 ./install.sh
 # Or accept the printed plan for unattended installation:

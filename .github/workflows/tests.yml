@@ -74,11 +74,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12']
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:44', 'fedora:45']
     container: ${{ matrix.image }}
     steps:
-      - run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y tzdata git python3 python3-venv curl ca-certificates iproute2 desktop-file-utils zsh make
+      - if: ${{ !startsWith(matrix.image, 'fedora:') }}
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y tzdata git python3 python3-venv curl ca-certificates iproute2 desktop-file-utils zsh make
+      - if: startsWith(matrix.image, 'fedora:')
+        run: dnf install -y tzdata git python3 python3-pip /usr/bin/curl ca-certificates iproute desktop-file-utils zsh make libatomic
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check distribution preflight with native tools
+        run: >-
+          PYTHONPATH=src python3 -B -c 'from claude_geo_guard.platforms.linux.environment import preflight;
+          preflight(skip_desktop=True, desktop_app=None)'
       - run: python3 -m venv .venv && .venv/bin/pip install -r requirements/dev.txt
       - run: make check
   live-network:
