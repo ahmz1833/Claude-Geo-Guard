@@ -19,19 +19,24 @@ def proc_entry(root, pid, parent, executable, start=100, name="Claude (test)"):
 
 
 def test_exact_executable_and_ancestry(tmp_path):
-    proc_entry(tmp_path, 100, 1, "/opt/Claude")
-    proc_entry(tmp_path, 101, 100, "/bin/child")
-    proc_entry(tmp_path, 102, 101, "/bin/grandchild")
-    proc_entry(tmp_path, 103, 1, "/unrelated/claude", name="claude")
+    # The scan excludes itself, and containers can assign low PIDs to pytest.
+    first_pid = os.getpid() + 1
+    desktop, child, grandchild, unrelated = range(first_pid, first_pid + 4)
+    proc_entry(tmp_path, desktop, 1, "/opt/Claude")
+    proc_entry(tmp_path, child, desktop, "/bin/child")
+    proc_entry(tmp_path, grandchild, child, "/bin/grandchild")
+    proc_entry(tmp_path, unrelated, 1, "/unrelated/claude", name="claude")
     result = pm.scan({"/opt/Claude"}, proc=tmp_path)
-    assert {p.pid for p in result} == {100, 101, 102}
+    assert {p.pid for p in result} == {desktop, child, grandchild}
 
 
 def test_reparented_child_and_reused_pid(tmp_path):
-    proc_entry(tmp_path, 101, 1, "/bin/child", start=100)
-    previous = [pm.Process(101, 100, 50, "/bin/child")]
+    child = os.getpid() + 1
+    old_parent = child + 1
+    proc_entry(tmp_path, child, 1, "/bin/child", start=100)
+    previous = [pm.Process(child, 100, old_parent, "/bin/child")]
     assert len(pm.scan(set(), previous, proc=tmp_path)) == 1
-    previous = [pm.Process(101, 99, 50, "/bin/child")]
+    previous = [pm.Process(child, 99, old_parent, "/bin/child")]
     assert not pm.scan(set(), previous, proc=tmp_path)
 
 
