@@ -26,7 +26,11 @@ def test_dry_plan_no_writes(environment):
     assert files(paths.home) == before
 
 
-def test_install_reinstall_uninstall(environment):
+@pytest.mark.parametrize("distro_id,version", [("ubuntu", "24.04"), ("fedora", "44")])
+def test_install_reinstall_uninstall(environment, monkeypatch, distro_id, version):
+    monkeypatch.setattr(
+        "platform.freedesktop_os_release", lambda: {"ID": distro_id, "VERSION_ID": version}
+    )
     paths = environment["paths"]
     paths.settings.parent.mkdir()
     raw = b'{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}, "model":"custom"}'
@@ -237,12 +241,29 @@ def test_existing_bash_login_profile_gets_reversible_path(environment):
     assert profile.read_text() == before
 
 
-def test_unsupported_distro_refused(environment, monkeypatch):
+@pytest.mark.parametrize(
+    "distro_id,version", [("debian", "11"), ("fedora", "43"), ("fedora", "rawhide")]
+)
+def test_unsupported_distro_refused(environment, monkeypatch, distro_id, version):
     monkeypatch.setattr(
-        "platform.freedesktop_os_release", lambda: {"ID": "debian", "VERSION_ID": "11"}
+        "platform.freedesktop_os_release", lambda: {"ID": distro_id, "VERSION_ID": version}
     )
     with pytest.raises(ValueError, match="supported distributions"):
         installer.preflight(environment["paths"])
+
+
+@pytest.mark.parametrize(
+    "distro_id,version,package", [("debian", "12", "iproute2"), ("fedora", "44", "iproute")]
+)
+def test_missing_ip_reports_distribution_package(
+    environment, monkeypatch, distro_id, version, package
+):
+    monkeypatch.setattr(
+        "platform.freedesktop_os_release", lambda: {"ID": distro_id, "VERSION_ID": version}
+    )
+    monkeypatch.setattr("shutil.which", lambda name: None if name == "ip" else "/usr/bin/curl")
+    with pytest.raises(ValueError, match=rf"missing ip\. Install {package}\.$"):
+        installer.preflight(environment["paths"], skip_desktop=True)
 
 
 def test_custom_config_dir_refused(environment, monkeypatch):

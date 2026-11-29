@@ -29,7 +29,9 @@ Install from a logged-in graphical session with Claude.app in /Applications or ~
 
 ## Linux prerequisites and paths
 
-Use Ubuntu 22.04+ or Debian 12+ with curl, CA certificates and iproute2. Desktop monitoring requires a systemd user session. Install zenity (GNOME) or kdialog (KDE) for denial dialogs. See the [Linux reference](usage.md#requirements) for optional tools and supported launcher types.
+The guard supports Ubuntu 22.04+, Debian 12+, and Fedora 44+. Install curl, CA certificates, and the `ip` command (`iproute2` on Ubuntu and Debian, `iproute` on Fedora). Desktop monitoring requires a systemd user session. Install zenity (GNOME) or kdialog (KDE) for denial dialogs. See the [Linux reference](usage.md#requirements) for optional tools and supported launcher types.
+
+On Fedora, use `--skip-desktop` for Claude Code alone. Desktop protection requires a compatible native install. Anthropic lists Ubuntu and Debian for its Linux Desktop beta. [Claude Desktop system requirements](https://support.claude.com/en/articles/10065433-install-claude-desktop)
 
 Paths with normal XDG defaults:
 

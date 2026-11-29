@@ -17,7 +17,7 @@ Run without flags for guided setup. Press Enter to accept each value in brackets
 ## After installation
 
 - **macOS:** Open `~/Applications/Claude Guard.app` and pin it to the Dock. Opening the original Claude.app bypasses the pre-launch check.
-- **Ubuntu or Debian:** Open Claude from its guarded applications-menu entry.
+- **Linux:** If you installed Desktop protection, open Claude from its guarded applications-menu entry. The guard supports Ubuntu 22.04+, Debian 12+, and Fedora 44+.
 - **CLI:** Open a new terminal and run `claude-geo-guard check` to verify your connection. Then use `claude` as usual.
 
 Setup asks whether to enable the guard immediately. Press Enter for yes on first install, or choose no to enable it later with `claude-geo-guard enable`. Use `claude-geo-guard disable` to turn protection off again. While disabled, the CLI wrapper and Desktop launcher warn before opening Claude, hooks allow actions, and the runtime monitor stays idle.
