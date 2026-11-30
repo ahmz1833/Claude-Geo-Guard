@@ -15,7 +15,7 @@ Omit `-s -- --dry-run` for interactive installation, or pass options after `sh -
 ./install.sh --yes --country GB
 ```
 
-`./install.sh` in a checkout installs that checkout's files, including uncommitted changes. Pass `--release` to download the latest published release instead, or `--dev` for master. The guard's private package under `~/.local/share/claude-geo-guard/lib` is always replaced from the source being installed. Files that were edited or copied there by hand are listed, and their previous contents are kept in the backup journal.
+`./install.sh` in a checkout installs that checkout's files, including uncommitted changes. Pass `--release` to download the latest published release instead, or `--dev` for master. With `--dev`, `claude-geo-guard version` shows the release number and the first eight characters of the installed commit, for example `0.14.0-79cc91bc`. The guard's private package under `~/.local/share/claude-geo-guard/lib` is always replaced from the source being installed. Files that were edited or copied there by hand are listed, and their previous contents are kept in the backup journal.
 
 Dry-run performs read-only environment, JSON, desktop and version checks. It does not write backups, install hooks, contact the provider, start services or launch Claude beyond querying CLI `--version`. Missing requirements or unsupported launch entries abort before mutations. By default all discovered Desktop installations/autostart entries are planned. `--skip-desktop` explicitly requests CLI/hooks-only integration.
 

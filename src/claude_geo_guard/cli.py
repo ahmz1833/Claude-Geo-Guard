@@ -278,7 +278,7 @@ def main(argv=None):
                     )
                 else:
                     newer = tuple(map(int, tag[1:].split("."))) > tuple(
-                        map(int, __version__.split("."))
+                        map(int, __version__.partition("-")[0].split("."))
                     )
                     target = tag if newer else f"v{__version__}"
                     print(

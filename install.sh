@@ -34,6 +34,7 @@ install_guard() {
     esac
     bootstrap=$(cat <<'PY'
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -120,6 +121,12 @@ def install(work):
             target.write_bytes(source.extractfile(member).read())
     if work / "run.py" not in seen or work / "src/claude_geo_guard/cli.py" not in seen:
         raise ValueError("incomplete source archive")
+    if dev:
+        commit = source.pax_headers.get("comment", "")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("missing commit ID in development archive")
+        with (work / "src/claude_geo_guard/__init__.py").open("a", encoding="utf-8") as package:
+            package.write(f'\n__version__ += "-{commit[:8]}"\n')
     return subprocess.call([sys.executable, "-IB", str(work / "run.py"), command, *args])
 
 try:

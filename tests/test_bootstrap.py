@@ -51,9 +51,16 @@ def test_piped_install_from_empty_directory(tmp_path, monkeypatch, dev, terminal
     monkeypatch.setenv("ANIMATION_SEEN", str(animation_seen))
     archive = tmp_path / "archive"
     monkeypatch.setenv("ARCHIVE", str(archive))
-    with tarfile.open(archive, "w:gz") as tar:
+    commit = "0123456789abcdef" * 2 + "01234567"
+    with tarfile.open(archive, "w:gz", pax_headers={"comment": commit}) as tar:
         for name, data in {
-            "run.py": b"import json,sys;print(json.dumps(sys.argv[1:]))",
+            "run.py": (
+                b"import json, sys\nfrom pathlib import Path\n"
+                b"sys.path.insert(0, str(Path(__file__).parent / 'src'))\n"
+                b"from claude_geo_guard import __version__\n"
+                b"print(json.dumps([__version__, *sys.argv[1:]]))"
+            ),
+            "src/claude_geo_guard/__init__.py": b'__version__ = "0.2.0"\n',
             "src/claude_geo_guard/cli.py": b"",
         }.items():
             member = tarfile.TarInfo("source/" + name)
@@ -121,7 +128,8 @@ else: print('{"tag_name":"v0.2.0"}')
         os.close(slave)
         os.close(master)
     output = bytes(chunks) if terminal else result.stderr
-    assert json.loads(result.stdout) == ["install", *args]
+    expected = "0.2.0-01234567" if dev else "0.2.0"
+    assert json.loads(result.stdout) == [expected, "install", *args]
     version = "master" if dev else "v0.2.0"
     if terminal:
         assert animation in output
