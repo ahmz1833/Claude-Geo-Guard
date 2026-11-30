@@ -43,7 +43,7 @@ Manage
   enable / disable  Turn protection on or off
   set-country CODE  Change the allowed country
   set-timezone ZONE Set the timezone for new Claude sessions
-  install           Install or repair protection
+  install           Install, update, or repair Claude Geo Guard
   uninstall         Remove the installation
 
 Service
@@ -121,7 +121,7 @@ def parser():
     sub.add_parser("last-stop", help="explain the last recorded monitor closure")
     sub.add_parser("enable", help="enable guard protection")
     sub.add_parser("disable", help="disable guard protection")
-    install = sub.add_parser("install")
+    install = sub.add_parser("install", description="Install, update, or repair Claude Geo Guard.")
     mode = install.add_mutually_exclusive_group()
     mode.add_argument(
         "--enabled", dest="enabled", action="store_true", help="enable protection immediately"
