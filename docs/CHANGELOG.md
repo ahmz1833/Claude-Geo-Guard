@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0
+
+- In the terminal, `check` colors each destination row green when its country matches your configured country and red when it differs. Plain terminals, redirected output and `--json` keep their usual formatting.
+- The installed `claude-geo-guard install` command shows the current and target versions before setup. Press Enter to accept an available update, or answer no to configure the installed version.
+- Installs made with `--dev` show the release number and the first eight characters of the installed commit in `claude-geo-guard version` and `--version`.
+
 ## 0.14.0
 
 - The installer supports Fedora 44 and newer. Use `--skip-desktop` for Claude Code alone. Desktop protection requires a compatible native Claude Desktop installation.
