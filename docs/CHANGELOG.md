@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- The default timezone setting, `inherit`, now follows the guard’s allowed country for new Claude sessions. Existing installations with `timezone: null` also pick up this change. For countries with several timezones, the guard uses the first entry in system tzdata. Set an explicit IANA timezone to choose another region.
+- `check`, the CLI launch message, and the Desktop success notification show the selected timezone and UTC offset. Country-derived selections have the label `(inherited from allowed country)`.
+- Interactive setup immediately explains an invalid country or timezone and repeats that question. If tzdata has no timezone for the allowed country, select an explicit IANA timezone.
+- `doctor` verifies the launch timezone in a temporary child process and reports its local time and UTC offset.
+
 ## 0.15.1
 
 - The CLI help now explains that `install` can update Claude Geo Guard.
