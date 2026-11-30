@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- The CLI help now explains that `install` can update Claude Geo Guard.
+
 ## 0.15.0
 
 - In the terminal, `check` colors each destination row green when its country matches your configured country and red when it differs. Plain terminals, redirected output and `--json` keep their usual formatting.
