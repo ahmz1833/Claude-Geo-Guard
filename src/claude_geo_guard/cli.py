@@ -255,7 +255,11 @@ def main(argv=None):
         if args.command == "check":
             verdict = check()
             result = verdict.as_dict()
-            print(json.dumps(result) if args.json else reports.connection(result))
+            print(
+                json.dumps(result)
+                if args.json
+                else reports.connection(result, colors=reports.country_colors())
+            )
             return 0 if verdict.allowed else 2
         if args.command == "doctor":
             report = diagnostics(paths)

@@ -1,7 +1,29 @@
 """Plain-text terminal reports for manual checks and installation diagnostics."""
 
+import os
+import sys
 
-def connection(verdict):
+
+def country_colors():
+    if not sys.stdout.isatty() or "NO_COLOR" in os.environ or os.getenv("TERM", "dumb") == "dumb":
+        return None
+    if os.getenv("COLORTERM", "").lower() in {"truecolor", "24bit"}:
+        # Midtones readable on both black and white (#ce4444 and #00875f).
+        return "38;2;206;68;68", "38;2;0;135;95"
+    try:
+        import curses
+    except ImportError:
+        return None
+    try:
+        curses.setupterm(fd=sys.stdout.fileno())
+        if curses.tigetnum("colors") >= 8:
+            return "31", "32"
+    except (curses.error, OSError):
+        pass
+    return None
+
+
+def connection(verdict, *, colors=None):
     title = "Connection check passed" if verdict["allowed"] else "Connection check failed"
     lines = [title, f"  {verdict['reason']}"]
     if verdict["allowed_country"]:
@@ -17,8 +39,13 @@ def connection(verdict):
         rows.insert(0, ("Destination", "Route", "Country", "Public IP"))
         widths = [max(map(len, column)) for column in zip(*rows)]
         lines.append("")
-        for row in rows:
-            lines.append("  " + "  ".join(v.ljust(w) for v, w in zip(row, widths)).rstrip())
+        for index, row in enumerate(rows):
+            line = "  ".join(v.ljust(w) for v, w in zip(row, widths)).rstrip()
+            if index and colors and verdict["allowed_country"]:
+                mismatch, match = colors
+                color = match if row[2] == verdict["allowed_country"] else mismatch
+                line = f"\033[{color}m{line}\033[0m"
+            lines.append("  " + line)
     for family, error in sorted(verdict["errors"].items()):
         details = " · ".join(
             val for val in (verdict["countries"].get(family), verdict["ips"].get(family)) if val

@@ -97,3 +97,39 @@ def test_doctor_cli_only_package_advice(
     assert result["healthy_configuration"] is (issue is None)
     assert result["issues"] == ([issue] if issue else [])
     assert result["notes"] == ([note] if note else [])
+
+
+@pytest.mark.parametrize("mode", ["color", "no-color", "dumb", "pipe", "json"])
+def test_check_destination_country_colors(monkeypatch, capsys, mode):
+    from claude_geo_guard import reports
+
+    verdict = dict(
+        allowed=False,
+        reason="country mismatch",
+        allowed_country="GB",
+        allowed_ips=[],
+        observations={
+            "claude.ai": {
+                "4": {"country": "GB", "ip": "1.1.1.1"},
+                "6": {"country": "DE", "ip": "2606:4700:4700::1111"},
+            }
+        },
+        errors={},
+    )
+    monkeypatch.setattr(cli, "check", lambda: Mock(allowed=False, as_dict=lambda: verdict))
+    monkeypatch.setattr(reports.sys.stdout, "isatty", lambda: mode != "pipe")
+    monkeypatch.setenv("TERM", "dumb" if mode == "dumb" else "xterm-256color")
+    monkeypatch.setenv("COLORTERM", "truecolor")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    if mode == "no-color":
+        monkeypatch.setenv("NO_COLOR", "1")
+    assert cli.main(["check", "--json"] if mode == "json" else ["check"]) == 2
+    output = capsys.readouterr().out
+    if mode == "color":
+        rows = [line for line in output.splitlines() if "claude.ai" in line]
+        assert "\033[38;2;0;135;95m" in rows[0] and rows[0].endswith("\033[0m")
+        assert "\033[38;2;206;68;68m" in rows[1] and rows[1].endswith("\033[0m")
+    else:
+        assert "\033" not in output
+        if mode == "json":
+            assert json.loads(output) == verdict
