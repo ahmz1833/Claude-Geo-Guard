@@ -15,6 +15,7 @@ from . import (
     install_prompts,
     history,
     monitor,
+    releases,
     reports,
     shell,
     verdict_cache,
@@ -266,6 +267,30 @@ def main(argv=None):
             )
         if args.command == "install":
             interactive = not args.yes and not args.dry_run and sys.stdin.isatty()
+            if paths.installed and (interactive or args.yes or args.dry_run):
+                try:
+                    tag = releases.latest()
+                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                    print(
+                        f"Could not check for updates ({error}). "
+                        f"Continuing with Claude Geo Guard v{__version__}.",
+                        file=sys.stderr,
+                    )
+                else:
+                    newer = tuple(map(int, tag[1:].split("."))) > tuple(
+                        map(int, __version__.split("."))
+                    )
+                    target = tag if newer else f"v{__version__}"
+                    print(
+                        f"Claude Geo Guard: installed v{__version__}, install version {target}.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    if newer and (
+                        not interactive
+                        or install_prompts.yes_no(f"Update Claude Geo Guard to {tag}?", True)
+                    ):
+                        return releases.install(paths, tag, sys.argv[1:] if argv is None else argv)
             extra = {}
             if interactive:
                 original_config, extra = install_prompts.preferences(paths, args)
