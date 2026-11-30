@@ -150,12 +150,14 @@ def parser():
     install.add_argument(
         "--timezone",
         metavar="ZONE",
-        help="IANA timezone for Claude, e.g. Europe/London; inherit clears override (default: inherit; retained on reinstall)",
+        help="IANA timezone for Claude, e.g. Europe/London; inherit follows the allowed country (default: inherit; retained on reinstall)",
     )
     timezone = sub.add_parser(
         "set-timezone", help="set the timezone for new guarded Claude processes"
     )
-    timezone.add_argument("timezone", metavar="ZONE", help="IANA timezone or inherit")
+    timezone.add_argument(
+        "timezone", metavar="ZONE", help="IANA timezone or inherit from the allowed country"
+    )
     install.add_argument(
         "--skip-desktop", action="store_true", help="explicitly install CLI/hooks only"
     )
@@ -258,7 +260,11 @@ def main(argv=None):
             print(
                 json.dumps(result)
                 if args.json
-                else reports.connection(result, colors=reports.country_colors())
+                else reports.connection(
+                    result,
+                    colors=reports.country_colors(),
+                    preferences=config.load(paths) if result["allowed_country"] else None,
+                )
             )
             return 0 if verdict.allowed else 2
         if args.command == "doctor":

@@ -23,7 +23,7 @@ The checker returns an explicit `Verdict`; an exception from network operations 
 
 ## Timezone scope
 
-The config.json `timezone` is an IANA name; null or "inherit" means inherit. `timezone.py` validates it with Python `zoneinfo` and requires the native OS database. On a guarded launch, the launcher copies the environment, overrides `TZ` when configured, removes an inherited alternate `TZDIR` for that explicit override, and uses `execve` with the original argument vector. The parent environment is not mutated. `set-timezone` shares the journaled config-update mechanism with `set-country`. Invalid configuration, including a malformed timezone, denies checkpoints. The timezone does not change the allowed country.
+The config.json `timezone` is an IANA name; null or "inherit" selects the first zone for the configured allowed country in the OS tzdata `zone.tab`. `timezone.py` validates it with Python `zoneinfo` and requires the native OS database. On a guarded launch, the launcher copies the environment, sets `TZ` to the resolved zone, removes an inherited alternate `TZDIR`, and uses `execve` with the original argument vector. The parent environment is not mutated. `set-timezone` shares the journaled config-update mechanism with `set-country`. Invalid configuration, including a malformed timezone, denies checkpoints. The timezone does not change the allowed country.
 
 A new environment cannot retrofit an existing Desktop singleton or its already-running workers. The setting therefore requires a complete app restart, not just another window or a user-service restart. Application-specific timezone rendering must be checked in the real app. No global timezone or clock changes are implemented.
 

@@ -37,6 +37,9 @@ def test_valid_timezone(value, expected):
         "",
         " ",
         "Not_A_Timezone",
+        "zone.tab",
+        "Europe/Lo\x00ndon",
+        "Europe/Lοndon",
         "europe/london",
         "UTC+01:00",
         "/etc/localtime",
@@ -71,7 +74,7 @@ def test_environment_inherited_or_overridden_without_mutating_parent(isolated, m
     monkeypatch.setenv("UNRELATED", "preserved")
     before = dict(os.environ)
     assert load_timezone(isolated) is None
-    assert launch_environment(isolated) == before
+    assert launch_environment(isolated)["TZ"] == "Europe/London"
     atomic_write(isolated.guard_config, json_bytes(dict(config.DEFAULTS, timezone="Europe/London")))
     result = launch_environment(isolated)
     assert result["TZ"] == "Europe/London"
@@ -79,12 +82,12 @@ def test_environment_inherited_or_overridden_without_mutating_parent(isolated, m
     assert result["UNRELATED"] == "preserved"
     assert dict(os.environ) == before
     atomic_write(isolated.guard_config, json_bytes(dict(config.DEFAULTS, timezone=None)))
-    assert launch_environment(isolated) == before
+    assert launch_environment(isolated)["TZ"] == "Europe/London"
 
 
-def test_unset_environment_stays_unset(isolated, monkeypatch):
+def test_unset_environment_uses_guard_country(isolated, monkeypatch):
     monkeypatch.delenv("TZ", raising=False)
-    assert "TZ" not in launch_environment(isolated)
+    assert launch_environment(isolated)["TZ"] == "Europe/London"
 
 
 def test_install_change_reinstall_clear_and_uninstall(environment):
@@ -135,6 +138,21 @@ def test_invalid_and_failed_update_preserves_manifest(environment, monkeypatch):
     assert paths.guard_config.read_bytes() == before
 
 
+def test_unmapped_country_requires_explicit_zone_before_saving(environment):
+    paths = environment["paths"]
+    with pytest.raises(ValueError, match="No timezone listed"):
+        installer.preflight(paths, country="BV", timezone="inherit")
+    installer.install(paths, installer.preflight(paths, country="GB", timezone="inherit"))
+    before = paths.guard_config.read_bytes()
+    assert main(["set-country", "BV"]) == 2
+    assert paths.guard_config.read_bytes() == before
+    assert main(["set-timezone", "UTC"]) == 0
+    assert main(["set-country", "BV"]) == 0
+    before = paths.guard_config.read_bytes()
+    assert main(["set-timezone", "inherit"]) == 2
+    assert paths.guard_config.read_bytes() == before
+
+
 def test_setting_requires_installation(isolated):
     with pytest.raises(ValueError, match="install the guard first"):
         installer.set_timezone(isolated, "UTC")
@@ -161,6 +179,19 @@ def test_invalid_saved_timezone_denies_launch(environment, monkeypatch, launcher
     execute.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "country,zone", [("IR", "Asia/Tehran"), ("GB", "Europe/London"), ("US", "America/New_York")]
+)
+def test_timezone_inherited_from_guard_country(isolated, monkeypatch, country, zone):
+    from claude_geo_guard.timezone import launch_timezone_label
+
+    monkeypatch.setenv("TZ", "UTC")
+    prefs = dict(config.DEFAULTS, allowed_country=country)
+    assert launch_environment(isolated, preferences=prefs)["TZ"] == zone
+    label = launch_timezone_label(prefs)
+    assert label.startswith(zone + " (UTC") and label.endswith("(inherited from allowed country)")
+
+
 def test_real_cli_and_native_desktop_receive_timezone(environment, monkeypatch):
     paths = environment["paths"]
     # Native date observes libc's TZ handling, including daylight-saving transitions.
@@ -180,6 +211,7 @@ else:
     cli = str(paths.bin / "claude")
     result = subprocess.run([cli], capture_output=True, text=True)
     assert result.returncode == 0 and result.stdout.strip() == "Europe/London"
+    assert "Timezone: Europe/London (UTC" in result.stderr
     for date, expected in [
         ("2026-01-01T12:00:00Z", "GMT +0000"),
         ("2026-07-01T12:00:00Z", "BST +0100"),
@@ -194,11 +226,35 @@ else:
     monkeypatch.setenv("PATH", f"{paths.bin}:{os.environ['PATH']}")
     status = subprocess.run([guard, "doctor", "--json"], capture_output=True, text=True)
     assert status.returncode == 0, status.stdout + status.stderr
-    assert json.loads(status.stdout)["timezone"] == "Europe/London"
+    report = json.loads(status.stdout)
+    assert report["timezone"] == report["timezone_probe"]["TZ"] == "Europe/London"
     changed = subprocess.run([guard, "set-timezone", "Asia/Tehran"], capture_output=True, text=True)
     assert changed.returncode == 0, changed.stderr
     assert subprocess.check_output([cli], text=True).strip() == "Asia/Tehran"
+    assert "Timezone for new launches: Asia/Tehran (UTC+03:30)" in subprocess.check_output(
+        [guard, "check"], text=True
+    )
+    doctor = subprocess.check_output([guard, "doctor"], text=True)
+    assert "Timezone launch probe: TZ='Asia/Tehran'" in doctor and "+03:30" in doctor
     subprocess.run([guard, "set-timezone", "inherit"], capture_output=True, check=True)
-    assert subprocess.check_output([cli], text=True).strip() == "UTC"
+    result = subprocess.run([cli], capture_output=True, text=True, check=True)
+    assert (
+        result.stdout.strip() == "Europe/London"
+        and "(inherited from allowed country)" in result.stderr
+    )
+    subprocess.run([guard, "set-country", "IR"], check=True)
+    (environment["bins"] / "FAKE_COUNTRY").write_text("IR")
+    assert subprocess.check_output([cli], text=True).strip() == "Asia/Tehran"
+    (environment["bins"] / "FAKE_COUNTRY").write_text("GB")
+    subprocess.run([guard, "set-country", "GB"], check=True)
+    subprocess.run([guard, "set-timezone", "Asia/Tehran"], check=True)
+    subprocess.run([guard, "disable"], check=True)
+    assert "Override inactive (guard disabled)" in subprocess.check_output(
+        [guard, "check"], text=True
+    )
+    probe = json.loads(subprocess.check_output([guard, "doctor", "--json"], text=True))[
+        "timezone_probe"
+    ]
+    assert probe["TZ"] == "UTC" and probe["local_time"].endswith("+00:00")
     assert os.environ["TZ"] == "UTC"
     installer.uninstall(paths)

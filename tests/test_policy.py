@@ -18,7 +18,7 @@ def test_country_normalization(value, expected):
     assert normalize_country(value) == expected
 
 
-@pytest.mark.parametrize("value", ["UK", "ZZ", "", "Germany", "GB,DE", None, 12, ["GB"]])
+@pytest.mark.parametrize("value", ["UK", "ZZ", "ß", "uſ", "", "Germany", "GB,DE", None, 12, ["GB"]])
 def test_invalid_country(value):
     with pytest.raises(ValueError, match="alpha-2"):
         normalize_country(value)

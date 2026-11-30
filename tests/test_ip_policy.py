@@ -147,7 +147,8 @@ def test_display_returned_ip_without_matcher(allowed, monkeypatch):
         monkeypatch.setenv("DISPLAY", ":test")
         monkeypatch.setattr(dialogs, "available", lambda: "zenity")
         monkeypatch.setattr(subprocess, "Popen", run)
-        dialogs.show_success(verdict)
+        dialogs.show_success(verdict, "Asia/Tehran (UTC+03:30)")
+        assert "Timezone for new launches: Asia/Tehran (UTC+03:30)" in run.call_args.args[0][-1]
         assert IP4 in run.call_args.args[0][-1]
         assert "Country matches your setting: GB" in run.call_args.args[0][-1]
     else:
@@ -178,7 +179,7 @@ def test_monitor_never_shows_success_messages(monkeypatch, allowed):
 @pytest.mark.parametrize("enabled", [True, False])
 def test_only_enabled_guarded_launch_shows_success(environment, monkeypatch, enabled):
     paths = environment["paths"]
-    save(paths, success_notifications=enabled)
+    save(paths, success_notifications=enabled, timezone="Asia/Tehran")
     atomic_write(paths.manifest, json_bytes({"binaries": [str(environment["desktop"])]}))
     monkeypatch.setattr(systemd, "active", lambda: True)
     health.publish(paths, "ready")
@@ -190,6 +191,8 @@ def test_only_enabled_guarded_launch_shows_success(environment, monkeypatch, ena
     monkeypatch.setattr(dialogs, "show_success", show)
     desktop_launcher.launch(paths, [str(environment["desktop"])])
     assert show.call_count == int(enabled)
+    if enabled:
+        assert show.call_args.args[1] == "Asia/Tehran (UTC+03:30)"
 
 
 def test_notification_failure_never_changes_access(monkeypatch):

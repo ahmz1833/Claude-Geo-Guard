@@ -56,18 +56,38 @@ def test_explicit_flags_and_cancel(environment, monkeypatch):
     assert not prompts
 
 
-def test_invalid_answer_retries_one_field(environment, monkeypatch):
-    answers = iter(["UK", "de"])
+def test_invalid_answer_retries_one_field(environment, monkeypatch, capsys):
+    attempts = iter(
+        [
+            ("Allowed country", "UK", None),
+            ("Allowed country", "bv", "ISO 3166-1"),
+            ("Timezone for", "inherit", None),
+            ("Timezone for", "Missing/Zone", "No timezone listed for BV"),
+            ("Timezone for", "UTC", "unknown or unavailable timezone"),
+        ]
+    )
+    answering = False
 
     def respond(prompt):
+        nonlocal answering
         if prompt.startswith("Allowed country"):
-            return next(answers)
+            answering = True
+        if answering:
+            prefix, answer, error = next(attempts)
+            assert prompt.startswith(prefix)
+            if error:
+                assert error in capsys.readouterr().err
+            if answer == "UTC":
+                answering = False
+            return answer
         return ""
 
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", respond)
     assert cli.main(["install", "--skip-desktop"]) == 0
-    assert config.load(environment["paths"])["allowed_country"] == "DE"
+    assert list(attempts) == []
+    saved = config.load(environment["paths"])
+    assert saved["allowed_country"] == "BV" and saved["timezone"] == "UTC"
     assert not installer.load_manifest(environment["paths"])["desktops"]
 
 

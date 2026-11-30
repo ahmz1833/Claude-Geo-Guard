@@ -96,7 +96,7 @@ def show_warning(message):
         pass
 
 
-def show_success(verdict):
+def show_success(verdict, timezone=None):
     """Open a timed confirmation alongside Claude in the graphical session."""
     helper = available()
     if not helper or not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -105,6 +105,8 @@ def show_success(verdict):
     lines += [f"{label}: {value}" for label, value in egress_facts(verdict)]
     if verdict.allowed_ips:
         lines.append("Public IP also matches your allowed IPs.")
+    if timezone:
+        lines.append(f"Timezone for new launches: {timezone}")
     message = "\n".join(lines)
     title = "Claude connection verified"
     if helper == "zenity":

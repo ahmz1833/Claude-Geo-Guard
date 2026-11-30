@@ -7,7 +7,7 @@ from pathlib import Path
 from . import config, executables, health
 from .checker import check
 from .launch_progress import verifying
-from .timezone import launch_environment
+from .timezone import launch_environment, launch_timezone_label
 from .platforms import backend
 
 READY_TIMEOUT_SECONDS = 5
@@ -90,9 +90,10 @@ def launch(paths, args):
                 )
             details.append("Country provider: Claude edge traces (plus ifconfig.io in full mode)")
             raise LaunchBlocked("\n".join(details), kind="verification", verdict=verdict)
-        environment = launch_environment(paths)
+        preferences = config.load(paths)
+        environment = launch_environment(paths, preferences=preferences)
     if preferences["success_notifications"]:
         from .platforms.linux.dialogs import show_success
 
-        show_success(verdict)
+        show_success(verdict, launch_timezone_label(preferences))
     os.execve(command[0], command, environment)

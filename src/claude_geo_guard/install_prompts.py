@@ -7,7 +7,7 @@ from pathlib import Path
 from . import cli_launcher, config, installer
 from .policy import normalize_country
 from .storage import read
-from .timezone import normalize_timezone
+from .timezone import country_timezone, launch_timezone_label, normalize_timezone
 
 
 def heading(title):
@@ -56,11 +56,21 @@ def preferences(paths, args):
         args.country = ask(
             "Allowed country (two-letter code)", saved["allowed_country"], normalize_country
         )
+    else:
+        args.country = normalize_country(args.country)
     if args.timezone is None:
+
+        def timezone_choice(value):
+            zone = normalize_timezone(value)
+            if zone is None:
+                country_timezone(args.country)
+                return "inherit"
+            return zone
+
         args.timezone = ask(
-            "Timezone for new Claude processes",
+            "Timezone for new Claude processes (inherit follows the allowed country)",
             saved["timezone"] or "inherit",
-            lambda value: normalize_timezone(value) or "inherit",
+            timezone_choice,
         )
     if args.split_tunnel is None:
         print("The guard always checks the public IP seen by claude.ai and api.anthropic.com.")
@@ -137,7 +147,7 @@ def preview(plan):
         ("Country", plan["allowed_country"]),
         ("Check IP at", ", ".join(destinations)),
         ("Allowed IPs", ", ".join(plan["allowed_ips"]) or "Any in the allowed country"),
-        ("Timezone", plan["timezone"] or "Inherit from environment"),
+        ("Timezone", launch_timezone_label(plan)),
         ("Claude Code", f"{plan['binary']} ({plan['version']})"),
         ("Config file", plan["config_path"]),
     ]

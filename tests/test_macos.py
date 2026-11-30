@@ -123,7 +123,10 @@ def test_guarded_launch(isolated, monkeypatch, case):
 
     from claude_geo_guard.config import DEFAULTS
 
-    atomic_write(isolated.guard_config, json_bytes(dict(DEFAULTS, enabled=case != "disabled")))
+    atomic_write(
+        isolated.guard_config,
+        json_bytes(dict(DEFAULTS, enabled=case != "disabled", timezone="Europe/London")),
+    )
     record = {"path": str(isolated.home / "Claude Test.app")}
     atomic_write(isolated.manifest, json_bytes({"mac_app": record}))
     monkeypatch.setattr(
@@ -135,7 +138,6 @@ def test_guarded_launch(isolated, monkeypatch, case):
         lambda: Verdict(case != "denied", "policy", {4: "GB"}, "GB", {4: "1.1.1.1"}),
     )
     monkeypatch.setattr(application, "identify", lambda _: {} if case == "changed" else record)
-    monkeypatch.setattr(application, "launch_environment", lambda _: {"TZ": "Europe/London"})
     monkeypatch.setattr(application.dialogs, "progress_command", lambda _: None)
     launch = Mock()
     monkeypatch.setattr(application.subprocess, "run", launch)
@@ -151,6 +153,10 @@ def test_guarded_launch(isolated, monkeypatch, case):
         )
     elif case == "allowed":
         application.launch(isolated, [])
+        assert (
+            "Timezone for new launches: Europe/London"
+            in application.dialogs.notify.call_args.args[0]
+        )
         assert launch.call_args.args[0] == [
             "/usr/bin/open",
             "--env",

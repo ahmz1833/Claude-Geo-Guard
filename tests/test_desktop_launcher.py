@@ -105,7 +105,10 @@ def test_desktop_launch_gate(environment, monkeypatch, allowed, active):
         assert program == str(environment["bins"] / "systemd-run") == argv[0]
         assert argv[1:4] == ["--user", "--scope", "--quiet"]
         assert any(a.startswith("--unit=claude-geo-guard-desktop-") for a in argv)
-        assert argv[argv.index("--") + 1 :] == args and environ == dict(os.environ)
+        assert argv[argv.index("--") + 1 :] == args
+        expected = dict(os.environ, TZ="Europe/London")
+        expected.pop("TZDIR", None)
+        assert environ == expected
     else:
         with pytest.raises(ValueError):
             desktop_launcher.launch(paths, args)

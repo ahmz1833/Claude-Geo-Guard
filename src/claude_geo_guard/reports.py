@@ -3,6 +3,8 @@
 import os
 import sys
 
+from .timezone import launch_timezone_label
+
 
 def country_colors():
     if not sys.stdout.isatty() or "NO_COLOR" in os.environ or os.getenv("TERM", "dumb") == "dumb":
@@ -23,11 +25,13 @@ def country_colors():
     return None
 
 
-def connection(verdict, *, colors=None):
+def connection(verdict, *, colors=None, preferences=None):
     title = "Connection check passed" if verdict["allowed"] else "Connection check failed"
     lines = [title, f"  {verdict['reason']}"]
     if verdict["allowed_country"]:
         lines.append(f"  Allowed country: {verdict['allowed_country']}")
+    if preferences is not None:
+        lines.append(f"  Timezone for new launches: {launch_timezone_label(preferences)}")
     if verdict["allowed_ips"]:
         lines.append("  Allowed IPs: " + ", ".join(verdict["allowed_ips"]))
 
@@ -68,7 +72,7 @@ def doctor(report):
     lines.extend(
         [
             "",
-            connection(report["country_verification"]),
+            connection(report["country_verification"], preferences=report.get("configuration")),
             "",
             "Installation",
             "  Installed: " + ("Yes" if report["installed"] else "No"),
@@ -79,6 +83,9 @@ def doctor(report):
             "  Desktop monitor: " + ("Active" if report["monitor_active"] else "Inactive"),
         ]
     )
+    if probe := report.get("timezone_probe"):
+        tz = "system default (TZ unset)" if probe["TZ"] is None else f"TZ={ascii(probe['TZ'])}"
+        lines.append(f"  Timezone launch probe: {tz} · {probe['local_time']}")
     if report.get("original_cli"):
         lines.append(f"  Claude Code: {report['claude_code_version']} ({report['original_cli']})")
     if report.get("guarded_application"):

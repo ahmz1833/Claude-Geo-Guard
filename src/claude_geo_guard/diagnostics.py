@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 from . import config, executables, health, installer, cli_launcher, settings_manager
+from .timezone import probe_timezone
 from .checker import check
 from .storage import read, decode
 from .platforms import backend
@@ -50,6 +51,12 @@ def diagnostics(paths):
     except (ValueError, OSError) as error:
         report["timezone"] = None
         issues.append(f"Invalid guard configuration: {error}; edit {paths.guard_config}")
+    else:
+        report["checks_executed"].append("local launch timezone probe")
+        try:
+            report["timezone_probe"] = probe_timezone(paths, report["configuration"])
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            issues.append(f"Timezone launch probe failed: {error}")
     try:
         binary = cli_launcher.discover(paths.bin, (manifest or {}).get("claude_binary"))
         report["claude_code_version"] = cli_launcher.version(binary)

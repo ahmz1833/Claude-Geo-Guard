@@ -10,7 +10,7 @@ from . import config, settings_manager
 from .checker import check
 from .storage import read
 from .launch_progress import terminal_progress
-from .timezone import launch_environment
+from .timezone import launch_environment, launch_timezone_label
 
 MIN_VERSION = (2, 1, 295)
 VERSION_TIMEOUT_SECONDS = 30
@@ -257,8 +257,11 @@ def launch(paths, args, explicit=None):
         verdict = check()
         if not verdict.allowed:
             raise ValueError(verdict.reason)
-        environment = launch_environment(paths)
+        preferences = config.load(paths)
+        environment = launch_environment(paths, preferences=preferences)
     print(
-        "Claude Geo Guard: launch checks passed. Starting Claude Code.", file=sys.stderr, flush=True
+        f"Claude Geo Guard: launch checks passed. Starting Claude Code. Timezone: {launch_timezone_label(preferences)}",
+        file=sys.stderr,
+        flush=True,
     )
     os.execve(str(binary), [str(binary), *args], environment)

@@ -90,7 +90,9 @@ def test_launch_argv(environment, hooks, monkeypatch):
     args = ["arg with spaces", "'quote'", "$(touch bad)", "--flag"]
     cl.launch(environment["paths"], args)
     binary = str(environment["bins"] / "claude")
-    execute.assert_called_once_with(binary, [binary, *args], dict(os.environ))
+    expected = dict(os.environ, TZ="Europe/London")
+    expected.pop("TZDIR", None)
+    execute.assert_called_once_with(binary, [binary, *args], expected)
 
 
 def test_deny_never_executes(environment, hooks, monkeypatch):

@@ -12,7 +12,7 @@ import tempfile
 from ... import config
 from ...checker import check
 from ...launch_progress import verifying
-from ...timezone import launch_environment
+from ...timezone import launch_environment, launch_timezone_label
 from . import dialogs, service
 
 IDENTIFIER = "com.anthropic.claudefordesktop"
@@ -158,9 +158,10 @@ def launch(paths, args):
             raise ValueError("Claude.app changed; inspect it and rerun installation")
         if not service.healthy(paths):
             raise ValueError("runtime monitor stopped during verification")
-        env = launch_environment(paths)
-    notify_success = config.load(paths)["success_notifications"]
+        preferences = config.load(paths)
+        env = launch_environment(paths, preferences=preferences)
+    notify_success = preferences["success_notifications"]
     flags = ["--env", "TZ=" + env["TZ"]] if "TZ" in env else []
     subprocess.run(["/usr/bin/open", *flags, "-a", record["path"]], check=True, timeout=15, env=env)
     if notify_success:
-        dialogs.notify(detail)
+        dialogs.notify(f"{detail}\nTimezone for new launches: {launch_timezone_label(preferences)}")

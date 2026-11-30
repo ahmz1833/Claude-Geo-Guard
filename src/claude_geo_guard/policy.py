@@ -16,9 +16,10 @@ VN VU WF WS YE YT ZA ZM ZW""".split()
 
 
 def normalize_country(value):
-    if not isinstance(value, str) or value.strip().upper() not in COUNTRIES:
+    code = value.strip() if isinstance(value, str) else ""
+    if not code.isascii() or code.upper() not in COUNTRIES:
         raise ValueError("country must be an ISO 3166-1 alpha-2 code, e.g. GB, DE or US (not UK)")
-    return value.strip().upper()
+    return code.upper()
 
 
 def load_country(paths=None):

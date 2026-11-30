@@ -18,7 +18,7 @@ from .executables import Ambiguous
 from .platforms import backend
 from .policy import normalize_country
 from .storage import Transaction, decode, encode, json_bytes, lock, read
-from .timezone import normalize_timezone
+from .timezone import effective_timezone, normalize_timezone
 
 LIMITATION = (
     "BEST-EFFORT: launch checks and periodic termination are not network enforcement. "
@@ -107,6 +107,7 @@ def preflight(
         if value is not None:
             chosen[key] = value
     chosen = config.validate(chosen)
+    effective_timezone(chosen)
     country, timezone, interval, grace = (
         chosen[k] for k in ("allowed_country", "timezone", "interval", "grace")
     )
@@ -644,6 +645,7 @@ def _update_setting(paths, key, value):
         if preferences[key] != value:
             preferences[key] = value
             preferences = config.validate(preferences)
+            effective_timezone(preferences)
             tx = Transaction(journal_path(paths))
             try:
                 if read(paths.guard_config) != raw:
