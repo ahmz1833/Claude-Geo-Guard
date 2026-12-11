@@ -26,7 +26,7 @@ def hooks(environment):
 
 
 @pytest.fixture(params=[[], ["--strict-mcp-config"]], ids=["managed-mcp", "strict-mcp"])
-def t3_probe_args(request):
+def stream_args(request):
     return [
         "--output-format",
         "stream-json",
@@ -36,8 +36,6 @@ def t3_probe_args(request):
         "--setting-sources=user,project,local",
         *request.param,
         "--no-session-persistence",
-        "--settings",
-        '{"disableAllHooks":true}',
     ]
 
 
@@ -111,36 +109,48 @@ def test_launch_argv(environment, hooks, monkeypatch):
     execute.assert_called_once_with(binary, [binary, *args], expected)
 
 
-def test_t3_probe_keeps_hooks(environment, hooks, monkeypatch, t3_probe_args):
-    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "t3-code")
+def test_transient_stream_keeps_hooks(environment, hooks, monkeypatch, stream_args):
+    monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
     check = Mock(return_value=Verdict(True, "GB", {4: "GB"}))
     monkeypatch.setattr(cl, "check", check)
     execute = Mock()
     monkeypatch.setattr(os, "execve", execute)
 
-    cl.launch(environment["paths"], t3_probe_args)
+    cl.launch(environment["paths"], [*stream_args, "--settings", '{"disableAllHooks":true}'])
 
     check.assert_called_once_with()
     binary = str(environment["bins"] / "claude")
-    assert execute.call_args.args[:2] == (binary, [binary, *t3_probe_args[:-1], "{}"])
+    assert execute.call_args.args[:2] == (binary, [binary, *stream_args, "--settings", "{}"])
 
 
-@pytest.mark.parametrize("entrypoint,tail", [("sdk-ts", []), ("t3-code", ["prompt"])])
-def test_other_hookless_launches_still_fail(
-    environment, hooks, monkeypatch, t3_probe_args, entrypoint, tail
-):
-    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+def test_transient_stream_accepts_reordered_equals_settings(stream_args):
+    args = ['--settings={ "disableAllHooks": true }', *stream_args]
+    assert cl._keep_stream_hooks(args) == ["--settings={}", *stream_args]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        ["--settings", '{"disableAllHooks":true,"model":"sonnet"}'],
+        ["--settings", "{}", "--settings", '{"disableAllHooks":true}'],
+    ],
+)
+def test_other_hookless_settings_still_fail(environment, hooks, monkeypatch, stream_args, settings):
     monkeypatch.setattr(os, "execve", Mock())
     with pytest.raises(ValueError, match="sets disableAllHooks"):
-        cl.launch(environment["paths"], [*t3_probe_args, *tail])
+        cl.launch(environment["paths"], [*stream_args, *settings])
     os.execve.assert_not_called()
 
 
-def test_t3_probe_still_requires_guard_hooks(environment, monkeypatch, t3_probe_args):
-    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "t3-code")
+def test_persistent_stream_settings_stay_unchanged(stream_args):
+    args = [*stream_args[:-1], "--settings", '{"disableAllHooks":true}']
+    assert cl._keep_stream_hooks(args) == args
+
+
+def test_transient_stream_still_requires_guard_hooks(environment, monkeypatch, stream_args):
     monkeypatch.setattr(os, "execve", Mock())
     with pytest.raises(ValueError, match="hooks are missing"):
-        cl.launch(environment["paths"], t3_probe_args)
+        cl.launch(environment["paths"], [*stream_args, "--settings", '{"disableAllHooks":true}'])
     os.execve.assert_not_called()
 
 

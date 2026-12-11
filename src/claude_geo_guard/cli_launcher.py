@@ -144,31 +144,23 @@ HOOKLESS_ENVIRONMENT = {
 }
 MANAGED_SETTINGS = Path("/etc/claude-code")
 BYPASS = "or run claude-geo-guard disable to start Claude without the guard"
-T3_PROBE_STREAM = (
-    "--output-format",
-    "stream-json",
-    "--verbose",
-    "--input-format",
-    "stream-json",
-    "--setting-sources=user,project,local",
-)
-T3_PROBE_SETTINGS = ("--no-session-persistence", "--settings", '{"disableAllHooks":true}')
 
 
 def options(args):
-    """Yield (option, value) pairs before `--`, leaving prompt text and option values alone."""
+    """Yield (index, option, value) before `--` so rewrites preserve argument boundaries."""
     index = 0
     while index < len(args):
         arg = args[index]
         if arg == "--":
             return
         if arg.startswith("--") and "=" in arg:
-            yield tuple(arg.split("=", 1))
+            option, value = arg.split("=", 1)
+            yield index, option, value
         elif arg in VALUE_OPTIONS:
-            yield arg, args[index + 1] if index + 1 < len(args) else None
+            yield index, arg, args[index + 1] if index + 1 < len(args) else None
             index += 1
         elif arg.startswith("-") and arg != "-":
-            yield arg, None
+            yield index, arg, None
         index += 1
 
 
@@ -182,6 +174,34 @@ def _load_settings(value):
     if not isinstance(data, dict):
         raise ValueError(f"--settings {value!r} must contain a JSON object")
     return data
+
+
+def _keep_stream_hooks(args):
+    expected = {
+        "--input-format": "stream-json",
+        "--output-format": "stream-json",
+        "--no-session-persistence": None,
+    }
+    parsed = list(options(args))
+    stream = [(option, value) for _, option, value in parsed if option in expected]
+    if len(stream) != len(expected) or dict(stream) != expected:
+        return args
+    settings = [(index, value) for index, option, value in parsed if option == "--settings"]
+    if len(settings) != 1:
+        return args
+    index, value = settings[0]
+    if value is None or not value.lstrip().startswith("{"):
+        return args
+    data = _load_settings(value)
+    if len(data) != 1 or data.get("disableAllHooks") is not True:
+        return args
+    # SDK readiness checks can run with hooks, and Geo Guard requires them.
+    updated = list(args)
+    if updated[index] == "--settings":
+        updated[index + 1] = "{}"
+    else:
+        updated[index] = "--settings={}"
+    return updated
 
 
 def _read_optional(path):
@@ -204,7 +224,7 @@ def hook_coverage(paths, args, environ=None):
                 f"Unset {name}, {BYPASS}."
             )
     sources, extra = None, []
-    for option, value in options(args):
+    for _, option, value in options(args):
         if option in HOOKLESS_FLAGS:
             raise ValueError(
                 f"{option} starts Claude Code in {HOOKLESS_FLAGS[option]}, which skips the "
@@ -259,13 +279,8 @@ def launch(paths, args, explicit=None):
     if not config.load(paths)["enabled"]:
         print(config.DISABLED_MESSAGE, file=sys.stderr, flush=True)
         return os.execve(str(binary), [str(binary), *args], os.environ)
-    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "t3-code" and tuple(args) in (
-        T3_PROBE_STREAM + T3_PROBE_SETTINGS,
-        T3_PROBE_STREAM + ("--strict-mcp-config",) + T3_PROBE_SETTINGS,
-    ):
-        # T3 can discover models with hooks enabled, and Geo Guard needs them.
-        args = [*args[:-1], "{}"]
     with terminal_progress():
+        args = _keep_stream_hooks(args)
         hook_coverage(paths, args)
         # The slow version probe runs first so the egress verdict is as fresh as possible.
         version(binary)
