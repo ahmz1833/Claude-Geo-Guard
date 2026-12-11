@@ -144,6 +144,15 @@ HOOKLESS_ENVIRONMENT = {
 }
 MANAGED_SETTINGS = Path("/etc/claude-code")
 BYPASS = "or run claude-geo-guard disable to start Claude without the guard"
+T3_PROBE_STREAM = (
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--input-format",
+    "stream-json",
+    "--setting-sources=user,project,local",
+)
+T3_PROBE_SETTINGS = ("--no-session-persistence", "--settings", '{"disableAllHooks":true}')
 
 
 def options(args):
@@ -250,6 +259,12 @@ def launch(paths, args, explicit=None):
     if not config.load(paths)["enabled"]:
         print(config.DISABLED_MESSAGE, file=sys.stderr, flush=True)
         return os.execve(str(binary), [str(binary), *args], os.environ)
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "t3-code" and tuple(args) in (
+        T3_PROBE_STREAM + T3_PROBE_SETTINGS,
+        T3_PROBE_STREAM + ("--strict-mcp-config",) + T3_PROBE_SETTINGS,
+    ):
+        # T3 can discover models with hooks enabled, and Geo Guard needs them.
+        args = [*args[:-1], "{}"]
     with terminal_progress():
         hook_coverage(paths, args)
         # The slow version probe runs first so the egress verdict is as fresh as possible.

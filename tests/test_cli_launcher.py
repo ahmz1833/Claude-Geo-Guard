@@ -25,6 +25,22 @@ def hooks(environment):
     return register_hooks(environment["paths"])
 
 
+@pytest.fixture(params=[[], ["--strict-mcp-config"]], ids=["managed-mcp", "strict-mcp"])
+def t3_probe_args(request):
+    return [
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--input-format",
+        "stream-json",
+        "--setting-sources=user,project,local",
+        *request.param,
+        "--no-session-persistence",
+        "--settings",
+        '{"disableAllHooks":true}',
+    ]
+
+
 def test_discovery_recursion_and_explicit(environment):
     paths, bins = environment["paths"], environment["bins"]
     script(paths.bin / "claude", "# CLAUDE_GEO_GUARD_WRAPPER\n")
@@ -93,6 +109,39 @@ def test_launch_argv(environment, hooks, monkeypatch):
     expected = dict(os.environ, TZ="Europe/London")
     expected.pop("TZDIR", None)
     execute.assert_called_once_with(binary, [binary, *args], expected)
+
+
+def test_t3_probe_keeps_hooks(environment, hooks, monkeypatch, t3_probe_args):
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "t3-code")
+    check = Mock(return_value=Verdict(True, "GB", {4: "GB"}))
+    monkeypatch.setattr(cl, "check", check)
+    execute = Mock()
+    monkeypatch.setattr(os, "execve", execute)
+
+    cl.launch(environment["paths"], t3_probe_args)
+
+    check.assert_called_once_with()
+    binary = str(environment["bins"] / "claude")
+    assert execute.call_args.args[:2] == (binary, [binary, *t3_probe_args[:-1], "{}"])
+
+
+@pytest.mark.parametrize("entrypoint,tail", [("sdk-ts", []), ("t3-code", ["prompt"])])
+def test_other_hookless_launches_still_fail(
+    environment, hooks, monkeypatch, t3_probe_args, entrypoint, tail
+):
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+    monkeypatch.setattr(os, "execve", Mock())
+    with pytest.raises(ValueError, match="sets disableAllHooks"):
+        cl.launch(environment["paths"], [*t3_probe_args, *tail])
+    os.execve.assert_not_called()
+
+
+def test_t3_probe_still_requires_guard_hooks(environment, monkeypatch, t3_probe_args):
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "t3-code")
+    monkeypatch.setattr(os, "execve", Mock())
+    with pytest.raises(ValueError, match="hooks are missing"):
+        cl.launch(environment["paths"], t3_probe_args)
+    os.execve.assert_not_called()
 
 
 def test_deny_never_executes(environment, hooks, monkeypatch):
